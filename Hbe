@@ -1,0 +1,195 @@
+for _,v in pairs(getgc(true)) do 
+    if type(v)=="table" and rawget(v,"gkCheck") then 
+        local c=debug.getconstants(v.react)
+        for i,val in pairs(c) do 
+            if val=="ignoreReactDecline" or val=="specialTool" then 
+                debug.setconstant(v.react,i,"ball")
+            elseif val=="overlapCheck" then 
+                rawset(v,"check",function()return true end)
+                debug.setconstant(v.react,i,"check")
+            end
+        end
+    end
+end
+
+for _,v in pairs(getgc(true)) do
+    if type(v)=="function" and getfenv(v).script and getfenv(v).script.Name:find("Root") then
+        local c=debug.getconstants(v)
+        for i,val in pairs(c) do
+            if val=="NetworkOwner" or val=="getNetworkOwner" then
+                debug.setconstant(v,i,function()return game.Players.LocalPlayer end)
+            end
+        end
+    end
+end
+
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local UserInputService=game:GetService("UserInputService")
+local CollectionService=game:GetService("CollectionService")
+local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local Camera=workspace.CurrentCamera
+local player=Players.LocalPlayer
+local pgui=player:WaitForChild("PlayerGui")
+
+local gui=Instance.new("ScreenGui")
+gui.ResetOnSpawn=false
+gui.Parent=pgui
+
+local main=Instance.new("Frame")
+main.Size=UDim2.new(0,270,0,520)
+main.Position=UDim2.new(0.5,-135,0.5,-260)
+main.BackgroundColor3=Color3.fromRGB(5,5,15)
+main.BorderSizePixel=0
+main.Active=true
+main.Draggable=true
+main.Visible=false
+main.Parent=gui
+
+Instance.new("UICorner",main).CornerRadius=UDim.new(0,20)
+local grad=Instance.new("UIGradient",main)
+grad.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(10,10,30)),ColorSequenceKeypoint.new(1,Color3.fromRGB(0,0,0))}
+grad.Rotation=135
+local stroke=Instance.new("UIStroke",main)stroke.Color=Color3.fromRGB(0,255,255)stroke.Thickness=4 stroke.Transparency=0.1
+local glow=Instance.new("UIStroke",main)glow.Color=Color3.fromRGB(0,255,255)glow.Thickness=12 glow.Transparency=0.85 glow.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+
+local title=Instance.new("TextLabel",main)
+title.Size=UDim2.new(1,0,0,40)title.BackgroundTransparency=1 title.Text="a1q GK Hub 2025" title.TextColor3=Color3.fromRGB(0,255,255) title.Font=Enum.Font.GothamBlack title.TextSize=26
+
+local close=Instance.new("TextButton",main)
+close.Size=UDim2.new(0,32,0,32)close.Position=UDim2.new(1,-40,0,4)close.BackgroundColor3=Color3.fromRGB(255,40,40)close.Text="X"close.TextColor3=Color3.new(1,1,1)close.Font=Enum.Font.GothamBold close.TextSize=22
+Instance.new("UICorner",close).CornerRadius=UDim.new(0,10)
+close.MouseButton1Click:Connect(function()main.Visible=false end)
+
+local scroll=Instance.new("ScrollingFrame",main)
+scroll.Size=UDim2.new(1,-16,1,-50)scroll.Position=UDim2.new(0,8,0,42)scroll.BackgroundTransparency=1 scroll.ScrollBarThickness=8 scroll.CanvasSize=UDim2.new(0,0,0,800)scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+
+local toggleBtn=Instance.new("TextButton",gui)
+toggleBtn.Size=UDim2.new(0,50,0,50)toggleBtn.Position=UDim2.new(0,10,0.5,-25)toggleBtn.BackgroundColor3=Color3.fromRGB(0,180,255)toggleBtn.Text="G"toggleBtn.TextColor3=Color3.new(1,1,1)toggleBtn.TextSize=36 toggleBtn.Font=Enum.Font.GothamBlack toggleBtn.Draggable=true
+Instance.new("UICorner",toggleBtn).CornerRadius=UDim.new(0,25)
+local bstroke=Instance.new("UIStroke",toggleBtn)bstroke.Color=Color3.fromRGB(0,255,255)bstroke.Thickness=2
+toggleBtn.MouseButton1Click:Connect(function()main.Visible=not main.Visible end)
+UserInputService.InputBegan:Connect(function(i,gp)if not gp and (i.KeyCode==Enum.KeyCode.RightControl or i.KeyCode==Enum.KeyCode.LeftControl)then main.Visible=not main.Visible end end)
+
+local gkReachOn,gkReachDist,visOn=false,15,false
+local gkPullOn,pullStrength,autoCatchOn=false,120,false
+local predOn,thick,advPred=false,1.5,false
+local isDiving=false
+
+local hitbox=Instance.new("Part",workspace)hitbox.Name="a1qGKReach"hitbox.Anchored=true hitbox.CanCollide=false hitbox.Transparency=1 hitbox.Size=Vector3.new(30,30,30)
+local box=Instance.new("SelectionBox",workspace)box.Adornee=hitbox box.LineThickness=0.02 box.Color3=Color3.fromRGB(0,255,255)box.Transparency=1
+
+local predLine
+local dot=Drawing.new("Circle")dot.Radius=12 dot.Thickness=3 dot.Color=Color3.fromRGB(255,100,0)dot.Filled=true dot.Visible=false
+local timeLabel=Drawing.new("Text")timeLabel.Size=24 timeLabel.Color=Color3.fromRGB(255,100,0)timeLabel.Center=true timeLabel.Outline=true timeLabel.Visible=false
+
+local char=player.Character or player.CharacterAdded:Wait()
+local hum=char:WaitForChild("Humanoid")
+local hrp=char:WaitForChild("HumanoidRootPart")
+player.CharacterAdded:Connect(function(c)char=c hum=c:WaitForChild("Humanoid")hrp=c:WaitForChild("HumanoidRootPart")end)
+
+hum.StateChanged:Connect(function(_,new)
+    if new==Enum.HumanoidStateType.Freefall and hum.MoveDirection.Magnitude>0 then
+        isDiving=true task.delay(0.8,function()isDiving=false end)
+    end
+end)
+
+local function getBall()
+    for _,b in CollectionService:GetTagged("Ball")do if b:IsA("BasePart")then return b end end
+    for _,b in workspace:GetDescendants()do
+        if b:IsA("BasePart")and(b.Name:find("Ball")or b.Name:find("Football"))then return b end
+    end
+end
+
+local y=10
+local function tog(n,c)
+    local b=Instance.new("TextButton",scroll)b.Size=UDim2.new(0,240,0,38)b.Position=UDim2.new(0,15,0,y)
+    b.BackgroundColor3=Color3.fromRGB(25,25,40)b.Text=n.." [OFF]"b.TextColor3=Color3.fromRGB(255,60,60)b.Font=Enum.Font.GothamBold b.TextSize=16
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
+    local s=false
+    b.MouseButton1Click:Connect(function()
+        s=not s b.Text=n.." ["..(s and"ON"or"OFF").."]"
+        b.TextColor3=s and Color3.fromRGB(60,255,60)or Color3.fromRGB(255,60,60)
+        b.BackgroundColor3=s and Color3.fromRGB(0,80,0)or Color3.fromRGB(80,0,0)
+        c(s)
+    end)
+    y=y+46
+end
+local function sld(n,mn,mx,df,c)
+    local f=Instance.new("Frame",scroll)f.Size=UDim2.new(0,240,0,58)f.Position=UDim2.new(0,15,0,y)f.BackgroundColor3=Color3.fromRGB(25,25,35)Instance.new("UICorner",f).CornerRadius=UDim.new(0,10)
+    local l=Instance.new("TextLabel",f)l.Size=UDim2.new(1,0,0,24)l.BackgroundTransparency=1 l.Text=n..": "..df l.TextColor3=Color3.new(1,1,1)l.Font=Enum.Font.GothamBold l.TextSize=16
+    local bar=Instance.new("TextButton",f)bar.Size=UDim2.new(1,-20,0,22)bar.Position=UDim2.new(0,10,0,32)bar.BackgroundColor3=Color3.fromRGB(40,40,50)bar.Text=""
+    local fill=Instance.new("Frame",bar)fill.Size=UDim2.new(df/mx,0,1,0)fill.BackgroundColor3=Color3.fromRGB(0,220,255)Instance.new("UICorner",fill).CornerRadius=UDim.new(0,8)
+    local dragging=false
+    bar.MouseButton1Down:Connect(function()dragging=true end)bar.MouseButton1Up:Connect(function()dragging=false end)bar.MouseLeave:Connect(function()dragging=false end)
+    RunService.RenderStepped:Connect(function()
+        if dragging then
+            local rel=math.clamp((UserInputService:GetMouseLocation().X-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+            fill.Size=UDim2.new(rel,0,1,0)local v=math.floor(mn+(mx-mn)*rel)l.Text=n..": "..v c(v)
+        end
+    end)
+    y=y+66
+end
+
+tog("GK Reach",function(v)gkReachOn=v end)
+sld("GK Reach Distance",5,30,15,function(v)gkReachDist=v end)
+tog("Show Visualizer",function(v)visOn=v end)
+tog("GK Magnetic Pull",function(v)gkPullOn=v end)
+sld("Pull Strength",50,200,120,function(v)pullStrength=v end)
+tog("Auto Catch on Dive",function(v)autoCatchOn=v end)
+tog("Ball Predictor",function(v)predOn=v end)
+sld("Line Thickness",0.5,5,1.5,function(v)thick=v end)
+tog("Advanced Predictor",function(v)advPred=v end)
+
+RunService.Heartbeat:Connect(function()
+    if not player.Character or not hrp then return end
+    local ball=getBall()
+    if not ball then return end
+
+    if gkReachOn then
+        hitbox.CFrame=hrp.CFrame * CFrame.new(0,0,hrp.CFrame.LookVector.Z > 0 and -5 or 5)
+        hitbox.Size=Vector3.new(gkReachDist*2,gkReachDist*2,gkReachDist*2)
+        box.Transparency=visOn and 0 or 1
+        
+        if (ball.Position-hrp.Position).Magnitude <= gkReachDist + 10 then
+            for _,limb in {char:FindFirstChild("LeftHand"),char:FindFirstChild("RightHand"),char:FindFirstChild("LeftLowerArm"),char:FindFirstChild("RightLowerArm")}do
+                if limb then pcall(function()firetouchinterest(limb,ball,0)task.wait()firetouchinterest(limb,ball,1)end)end
+            end
+        end
+    end
+
+    if gkPullOn and (isDiving or (ball.Position-hrp.Position).Magnitude < 20) then
+        local dir=(hrp.Position-ball.Position).Unit
+        ball.AssemblyLinearVelocity=ball.AssemblyLinearVelocity + dir * pullStrength
+    end
+
+    if autoCatchOn and isDiving and (ball.Position-hrp.Position).Magnitude < 15 then
+        ball.CFrame = hrp.CFrame * CFrame.new(0,2,2)
+        ball.AssemblyLinearVelocity = Vector3.new(0,0,0)
+    end
+
+    if (predOn or advPred) and ball.AssemblyLinearVelocity.Magnitude > 5 then
+        if not workspace:FindFirstChild("a1qGKPred")then
+            predLine=Instance.new("Part",workspace)predLine.Name="a1qGKPred"predLine.Anchored=true predLine.CanCollide=false predLine.Material="Neon"predLine.Color=Color3.fromRGB(0,255,255)
+        else predLine=workspace.a1qGKPred end
+        local future=ball.Position + ball.AssemblyLinearVelocity * 0.6
+        local mid=(ball.Position+future)/2
+        predLine.Size=Vector3.new(thick,thick,(ball.Position-future).Magnitude)
+        predLine.CFrame=CFrame.new(mid,future)
+        
+        if advPred then
+            local pos,on=Camera:WorldToViewportPoint(ball.Position + ball.AssemblyLinearVelocity * 0.4)
+            if on then 
+                dot.Position=Vector2.new(pos.X,pos.Y) dot.Visible=true
+                timeLabel.Position=Vector2.new(pos.X,pos.Y+30)
+                timeLabel.Text=string.format("%.2fs",(hrp.Position-(ball.Position+ball.AssemblyLinearVelocity*0.4)).Magnitude/ball.AssemblyLinearVelocity.Magnitude)
+                timeLabel.Visible=true
+            else dot.Visible=false timeLabel.Visible=false end
+        else dot.Visible=false timeLabel.Visible=false end
+    else 
+        if predLine then predLine:Destroy() end 
+        dot.Visible=false timeLabel.Visible=false 
+    end
+end)
+
+print("a1q GK Hub 2025 Loaded - Bypassed AC, Max GK Reach & Pull Active")
