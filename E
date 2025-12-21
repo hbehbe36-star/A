@@ -99,7 +99,6 @@ local function getBalls()
     pcall(function()
         for _, b in CollectionService:GetTagged("Ball") do if b:IsA("BasePart") then table.insert(balls, b) end end
     end)
-    for _, b in Workspace:GetDescendants() do if b:IsA("BasePart") and (b.Name:find("Ball") or b.Name:find("Football")) then table.insert(balls, b) end end
     return balls
 end
 
@@ -124,7 +123,7 @@ local stroke = Instance.new("UIStroke", box)
 stroke.Color = Color3.fromRGB(0,255,255) stroke.Thickness = 3 stroke.Transparency = 0.2
 
 local particles = Instance.new("ParticleEmitter", hitbox)
-particles.Texture = "rbxassetid://243660364" particles.Lifetime = NumberRange.new(0.5) particles.Rate = 50 particles.Speed = NumberRange.new(2) particles.Color = ColorSequence.new(Color3.fromRGB(0,255,255)) particles.Transparency = NumberSequence.new(0.5,1)
+particles.Texture = "rbxassetid://243660364" particles.Lifetime = NumberRange.new(0.4) particles.Rate = 40 particles.Speed = NumberRange.new(2) particles.Color = ColorSequence.new(Color3.fromRGB(0,255,255)) particles.Transparency = NumberSequence.new(0.4,1) particles.LightEmission = 1
 
 local predLine
 
@@ -162,20 +161,26 @@ Tabs.Ball:AddToggle("AutoTopBins", {Title = "Auto Top Bins (Opposite Goal)", Def
 Tabs.Ball:AddToggle("BringBall", {Title = "Bring Ball Magnet", Default = bringBallOn, Callback = function(v) bringBallOn = v settings.bringBallOn = v saveSettings() end})
 Tabs.Ball:AddToggle("AutoGoal", {Title = "Fixed Auto Goal", Default = autoGoalFixed, Callback = function(v) autoGoalFixed = v settings.autoGoalFixed = v saveSettings() end})
 
-Tabs.Settings:AddButton("Save Settings", saveSettings)
-
 RunService.Heartbeat:Connect(function()
     local balls = getBalls()
     if #balls == 0 or not hrp then return end
 
     local effectiveReach = reachOn or xenoReachOn
+    local showVis = visOn or effectiveReach
 
-    if effectiveReach then
+    if showVis then
         hitbox.CFrame = hrp.CFrame * CFrame.new(offsetX, offsetY, offsetZ)
         hitbox.Size = Vector3.new(reachX, reachY, reachZ)
-        box.Transparency = visOn and (math.sin(tick()*4)*0.3 + 0.4) or 1
-        stroke.Transparency = visOn and 0.1 or 1
-        particles.Enabled = visOn
+        box.Transparency = math.sin(tick()*4)*0.3 + 0.4
+        stroke.Transparency = 0.1
+        particles.Enabled = true
+    else
+        box.Transparency = 1
+        stroke.Transparency = 1
+        particles.Enabled = false
+    end
+
+    if effectiveReach then
         local parts = Workspace:GetPartBoundsInBox(hitbox.CFrame, hitbox.Size, params)
         for _, part in parts do
             for _, ball in balls do
@@ -184,20 +189,15 @@ RunService.Heartbeat:Connect(function()
                     for _, limbName in limbs do
                         local limb = char:FindFirstChild(limbName)
                         if limb then
-                            for i = 1, 10 do
-                                pcall(function()
-                                    firetouchinterest(limb, ball, 0)
-                                    task.wait()
-                                    firetouchinterest(limb, ball, 1)
-                                end)
+                            for i = 1, 8 do
+                                firetouchinterest(limb, ball, 0)
+                                firetouchinterest(limb, ball, 1)
                             end
                         end
                     end
                 end
             end
         end
-    else
-        particles.Enabled = false
     end
 
     if predOn then
@@ -232,12 +232,7 @@ RunService.Heartbeat:Connect(function()
                         end
                     end
                 end)
-                for _,obj in player:GetDescendants() do
-                    if (obj:IsA("NumberValue") or obj:IsA("IntValue")) and (obj.Name:lower():find("stam") or obj.Name:lower():find("energ")) then
-                        obj.Value = math.huge
-                    end
-                end
-                task.wait(0.1)
+                task.wait(0.2)
             end
         end)
     end
@@ -264,4 +259,4 @@ RunService.Heartbeat:Connect(function()
     if autoCatchOn then local ball = balls[1] if ball and (ball.Position - hrp.Position).Magnitude < 12 then ball.AssemblyLinearVelocity = (hrp.Position - ball.Position).Unit * 120 end end
 end)
 
-print("Nulux Hub 2025 Ultra - Full Script | Everything Working | Advanced Visualizer Glow/Particles/Pulse | Locked In")
+print("Nulux Hub 2025 Ultra - Less Laggy Optimized | Visualizer Advanced & Fixed | Everything Working | Locked In")
