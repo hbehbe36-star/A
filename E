@@ -78,7 +78,6 @@ local lastKick, kickPlaying = 0, false
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 local Camera = Workspace.CurrentCamera
@@ -100,6 +99,19 @@ local function getBalls()
         for _, b in CollectionService:GetTagged("Ball") do if b:IsA("BasePart") then table.insert(balls, b) end end
     end)
     return balls
+end
+
+local Teams = {
+    Home = { C1 = Vector3.new(-13.42, 10.2, 352.34), C2 = Vector3.new(12.96, 10.2, 351.50) },
+    Away = { C1 = Vector3.new(13.21, 10.2, -351.72), C2 = Vector3.new(-13.74, 10.2, -351.07) }
+}
+
+local function getOppositeGoal()
+    if hrp.Position.Z > 0 then
+        return Teams.Away
+    else
+        return Teams.Home
+    end
 end
 
 if not isXeno then
@@ -157,7 +169,7 @@ Tabs.GK:AddSlider("DiveDist", {Title = "Dive Distance", Min = 60, Max = 250, Def
 
 Tabs.Ball:AddToggle("Powershot", {Title = "Powershot", Default = powershotOn, Callback = function(v) powershotOn = v settings.powershotOn = v saveSettings() end})
 Tabs.Ball:AddToggle("InfCharge", {Title = "Infinite Shot Charge", Default = infShotChargeOn, Callback = function(v) infShotChargeOn = v settings.infShotChargeOn = v saveSettings() end})
-Tabs.Ball:AddToggle("AutoTopBins", {Title = "Auto Top Bins (Opposite Goal)", Default = autoTopBinsOn, Callback = function(v) autoTopBinsOn = v settings.autoTopBinsOn = v saveSettings() end})
+Tabs.Ball:AddToggle("AutoTopBins", {Title = "Auto Top Bins w/Curve", Default = autoTopBinsOn, Callback = function(v) autoTopBinsOn = v settings.autoTopBinsOn = v saveSettings() end})
 Tabs.Ball:AddToggle("BringBall", {Title = "Bring Ball Magnet", Default = bringBallOn, Callback = function(v) bringBallOn = v settings.bringBallOn = v saveSettings() end})
 Tabs.Ball:AddToggle("AutoGoal", {Title = "Fixed Auto Goal", Default = autoGoalFixed, Callback = function(v) autoGoalFixed = v settings.autoGoalFixed = v saveSettings() end})
 
@@ -243,10 +255,15 @@ RunService.Heartbeat:Connect(function()
 
     if autoTopBinsOn and kickPlaying and tick() - lastKick > 1 then
         lastKick = tick()
-        local oppositeZ = hrp.Position.Z > 0 and -53 or 53
+        local goal = getOppositeGoal()
+        local target = math.random() < 0.5 and goal.C1 or goal.C2
         local ball = balls[1]
         if ball then
-            ball.AssemblyLinearVelocity = (Vector3.new(math.random(-3,3), math.random(4,5.5), oppositeZ) - ball.Position).Unit * 170 + Vector3.new(0,25,0)
+            local dir = (target - ball.Position).Unit
+            local curvePower = math.random(30, 60)
+            local sideCurve = math.random() < 0.5 and 1 or -1
+            ball.AssemblyLinearVelocity = dir * 180 + Vector3.new(sideCurve * curvePower, math.random(15,35), 0)
+            ball.AssemblyAngularVelocity = Vector3.new(math.random(-80,80), math.random(-150,150), math.random(-80,80))
         end
     end
 
@@ -259,4 +276,4 @@ RunService.Heartbeat:Connect(function()
     if autoCatchOn then local ball = balls[1] if ball and (ball.Position - hrp.Position).Magnitude < 12 then ball.AssemblyLinearVelocity = (hrp.Position - ball.Position).Unit * 120 end end
 end)
 
-print("Nulux Hub 2025 Ultra - Less Laggy Optimized | Visualizer Advanced & Fixed | Everything Working | Locked In")
+print("Nulux Hub 2025 Ultra - Full Script All Features | Auto Top Bins w/Curve Power | Visualizer Advanced | Locked In")
